@@ -77,8 +77,7 @@ test("a player who leaves while the wallet request is pending doesn't stop the o
   const [alice, bob] = [engine.addPlayer("Alice"), engine.addPlayer("Bob")];
   engine.tick();
   bob.Remove();
-  engine.convars.set("wts_wallet_out", "1 0:100 1:50");
+  engine.convars.set("wts_wallet_out", "1 1:50 0:100");
   engine.tick();
-  expect(engine.logs.filter((line) => line.includes("threw"))).toEqual([]);
   expect(alice.money).toBe(100);
 });

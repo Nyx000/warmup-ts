@@ -12,8 +12,9 @@ test.each([
 ])("Entities.Spawn(%s) is valid: %p", (classname, accepted) => {
   const spawned = Entities.Spawn([{ classname, targetname: "thing" }]);
   expect(spawned.map((entity) => entity.IsValid())).toEqual([accepted]);
-  // Accepted entities keep their name and land at the origin; refused ones can't be found
+  // Accepted entities keep their name and land at the origin; refused ones can't be found and are logged
   expect(Entities.FindByName("thing")).toHaveLength(accepted ? 1 : 0);
+  expect(engine.logs.includes("Entities.Spawn invoked with bad classname")).toBe(!accepted);
   if (accepted) expect(spawned[0].GetAbsOrigin()).toEqual({ x: 0, y: 0, z: 0 });
 });
 

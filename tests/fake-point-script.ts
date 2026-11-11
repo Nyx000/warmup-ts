@@ -271,6 +271,7 @@ export const Entities = {
       entity.classname = classname;
       if (!SPAWNABLE.has(classname) && !classname.startsWith("weapon_")) {
         entity.valid = false;
+        engine.logs.push("Entities.Spawn invoked with bad classname");
         return entity;
       }
       if (origin) entity.position = { ...origin };
