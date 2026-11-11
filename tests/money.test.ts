@@ -67,3 +67,18 @@ test("without wts_wallet_out, money starts at 0 and charges are allowed", () => 
   alice.money = 100;
   expect(wallet.pay(alice as never, -50, "grenade")).toBe(true);
 });
+
+test("a player who leaves while the wallet request is pending doesn't stop the others being paid their balance", () => {
+  // The wallet is on once the convar exists; this is the last map's answer
+  engine.convars.set("wts_wallet_out", "0 0:0");
+  const wallet = money();
+  createGamemode({ name: "Test", plugins: [wallet] });
+  engine.activate();
+  const [alice, bob] = [engine.addPlayer("Alice"), engine.addPlayer("Bob")];
+  engine.tick();
+  bob.Remove();
+  engine.convars.set("wts_wallet_out", "1 0:100 1:50");
+  engine.tick();
+  expect(engine.logs.filter((line) => line.includes("threw"))).toEqual([]);
+  expect(alice.money).toBe(100);
+});

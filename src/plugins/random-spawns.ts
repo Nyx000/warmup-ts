@@ -51,7 +51,7 @@ export function randomSpawns({
 
       const others = connectedPlayers()
         .map((controller) => controller.GetPlayerPawn())
-        .filter((pawn): pawn is CSPlayerPawn => !!pawn && pawn !== player && pawn.IsAlive())
+        .filter((pawn): pawn is CSPlayerPawn => !!pawn?.IsValid() && pawn !== player && pawn.IsAlive())
         .map((pawn) => pawn.GetAbsOrigin());
       const pool = points.length <= candidates
         ? points

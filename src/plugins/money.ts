@@ -58,7 +58,7 @@ export function money({ killHuman = 5, killBot = 1 } = {}): MoneyPlugin {
     for (const pair of reply.split(" ").slice(1)) {
       const [slot, balance] = pair.split(":").map(Number);
       const controller = Instance.GetPlayerController(slot);
-      if (!controller || !request?.slots.includes(slot) || !Number.isFinite(balance)) continue;
+      if (!controller?.IsValid() || !request?.slots.includes(slot) || !Number.isFinite(balance)) continue;
       const target = balance + (request.paid.get(slot) ?? 0);
       controller.AddMoneySpendableNow(target - controller.GetMoneySpendableNow());
       balances.set(slot, target);
@@ -82,7 +82,7 @@ export function money({ killHuman = 5, killBot = 1 } = {}): MoneyPlugin {
       if (wallet === "off") return;
       for (const [slot, balance] of balances) {
         const controller = Instance.GetPlayerController(slot);
-        const drift = controller ? balance - controller.GetMoneySpendableNow() : 0;
+        const drift = controller?.IsValid() ? balance - controller.GetMoneySpendableNow() : 0;
         if (drift !== 0) controller?.AddMoneySpendableNow(drift);
       }
       if (request) {
