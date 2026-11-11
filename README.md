@@ -210,8 +210,8 @@ A plugin is an object with a `name` and whichever hooks it needs. All hooks are 
 useful one announces each kill in chat; put it in `src/plugins/kill-feed.ts`:
 
 ```typescript
-import { say } from "../../core/chat";
-import type { Plugin } from "../../core/plugin";
+import { say } from "../core/chat";
+import type { Plugin } from "../core/plugin";
 
 export function killFeed(): Plugin {
   return {

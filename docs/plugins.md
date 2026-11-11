@@ -59,8 +59,8 @@ the server.
 
 ```typescript
 import { CSPlayerPawn } from "cs_script/point_script";
-import { playerStore } from "../../core/players";
-import type { Plugin } from "../../core/plugin";
+import { playerStore } from "../core/players";
+import type { Plugin } from "../core/plugin";
 
 export function killCount(): Plugin {
   const kills = playerStore<number>();
