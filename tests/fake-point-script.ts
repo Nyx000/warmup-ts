@@ -1,7 +1,9 @@
 /**
  * Test double for the cs_script/point_script module: enough of the engine for the framework
  * and its plugins to run under `bun test`. preload.ts installs it in place of the real
- * module; tests drive it through `engine`. It is not a game simulation.
+ * module; tests drive it through `engine`. It is not a game simulation. What it encodes of
+ * the engine beyond the API (which classes Entities.Spawn accepts, a removed entity throwing) was
+ * measured on CS2 build 2000942; rules nobody measured are left out rather than guessed.
  */
 
 // Values from cs_script.d.ts; declared first because the pawn class reads it
@@ -19,37 +21,69 @@ const players: CSPlayerController[] = [];
 let think: (() => void) | undefined;
 let nextThink = -1;
 let time = 0;
+const connections = new Map<number, { target: object; output: string; callback: (inputData: object) => unknown }>();
+let lastConnection = 0;
 
-export class CSPlayerPawn {
+type Vector = { x: number; y: number; z: number };
+
+/**
+ * Like the engine, a removed entity keeps answering IsValid() but throws on any other method.
+ * Fields stay readable so a test can look at what is left.
+ */
+export class Entity {
+  valid = true;
+  classname = "info_target";
+  name = "";
+  position: Vector = { x: 0, y: 0, z: 0 };
+  angles = { pitch: 0, yaw: 0, roll: 0 };
+  /** The last velocity Teleport set. */
+  velocity: Vector | undefined;
+
+  constructor() {
+    return new Proxy(this, {
+      get(target, key, receiver) {
+        const value: unknown = Reflect.get(target, key, receiver);
+        if (target.valid || typeof value !== "function" || key === "IsValid") return value;
+        return () => { throw new Error(`Method Entity.${String(key)} invoked on an invalid entity.`); };
+      },
+    });
+  }
+
+  IsValid() { return this.valid; }
+  GetClassName() { return this.classname; }
+  GetEntityName() { return this.name; }
+  SetEntityName(name: string) { this.name = name; }
+  GetAbsOrigin() { return { ...this.position }; }
+  GetAbsAngles() { return { ...this.angles }; }
+  Teleport({ position, velocity }: { position?: Vector; velocity?: Vector }) {
+    if (position) this.position = { ...position };
+    if (velocity) this.velocity = { ...velocity };
+  }
+  FireInput(config: { input: string; value?: unknown }) { engine.inputs.push({ target: this, ...config }); }
+  Remove() { this.valid = false; }
+}
+
+export class CSPlayerPawn extends Entity {
   weapons: string[] = [];
   alive = true;
   team = 2;
   moveType: number = CSMoveType.WALK;
-  position = { x: 0, y: 0, z: 0 };
-  angles = { pitch: 0, yaw: 0, roll: 0 };
+  classname = "player";
   /** CSInputs held down, as a bit mask. */
   inputs = 0;
   glowing = false;
   health = 100;
-  /** The last velocity Teleport set. */
-  velocity: { x: number; y: number; z: number } | undefined;
-  name = "";
 
-  constructor(private readonly controller: CSPlayerController) {}
+  constructor(private readonly controller: CSPlayerController) {
+    super();
+  }
 
-  IsValid() { return true; }
-  GetClassName() { return "player"; }
   IsAlive() { return this.alive; }
   GetTeamNumber() { return this.team; }
   GetMoveType() { return this.moveType; }
   SetMoveType(moveType: number) { this.moveType = moveType; }
-  GetAbsOrigin() { return { ...this.position }; }
   GetEyeAngles() { return { ...this.angles }; }
   GetEyePosition() { return { ...this.position, z: this.position.z + 64 }; }
-  Teleport({ position, velocity }: { position?: { x: number; y: number; z: number }; velocity?: { x: number; y: number; z: number } }) {
-    if (position) this.position = { ...position };
-    if (velocity) this.velocity = { ...velocity };
-  }
   GetHealth() { return this.health; }
   /** Every TakeDamage call, in order. */
   damageTaken: { damage: number; damageTypes?: number; attacker?: unknown; weapon?: unknown }[] = [];
@@ -57,7 +91,11 @@ export class CSPlayerPawn {
   Glow() { this.glowing = true; }
   Unglow() { this.glowing = false; }
   GetPlayerController() { return this.controller; }
-  SetEntityName(name: string) { this.name = name; }
+  /** Heals to 100 and revives, at once; the engine took up to 0.5 s to revive a bot. */
+  Reset() {
+    this.alive = true;
+    this.health = 100;
+  }
   DestroyWeapons() { this.weapons = []; }
   GiveNamedItem(name: string) { this.weapons.push(name); }
   FindWeapon(name: string) { return this.weapons.includes(name) ? {} : undefined; }
@@ -66,16 +104,18 @@ export class CSPlayerPawn {
   GetAbsVelocity() { return { ...(this.velocity ?? { x: 0, y: 0, z: 0 }) }; }
 }
 
-export class CSPlayerController {
+export class CSPlayerController extends Entity {
   team = 0;
   bot = false;
+  classname = "cs_player_controller";
   readonly pawn = new CSPlayerPawn(this);
 
-  constructor(private readonly slot: number, private readonly name: string) {}
+  constructor(private readonly slot: number, private readonly playerName: string) {
+    super();
+  }
 
-  IsValid() { return true; }
   GetPlayerSlot() { return this.slot; }
-  GetPlayerName() { return this.name; }
+  GetPlayerName() { return this.playerName; }
   IsBot() { return this.bot; }
   /** false once the player has left, though the controller stays in the list. */
   connected = true;
@@ -113,6 +153,8 @@ export const engine = {
   inputs: [] as { target: object; input: string; value?: unknown }[],
   /** Map entities Entities.FindByClass can find, by class. */
   classes: new Map<string, object[]>(),
+  /** Everything Entities.Spawn accepted, removed ones included. */
+  spawned: [] as Entity[],
   /** What Instance.GetMapName returns. */
   mapName: "",
 
@@ -135,7 +177,17 @@ export const engine = {
     this.entities.clear();
     this.inputs.length = 0;
     this.classes.clear();
+    this.spawned.length = 0;
+    connections.clear();
+    lastConnection = 0;
     this.mapName = "";
+  },
+
+  /** Runs the callbacks connected to a target's output, as if the engine fired it. */
+  fireOutput(target: object, output: string, inputData: object = {}): void {
+    for (const connection of [...connections.values()]) {
+      if (connection.target === target && connection.output === output) connection.callback(inputData);
+    }
   },
 
   /** Runs the callback the script registered for an Instance.On* event; returns its result. */
@@ -176,7 +228,8 @@ const instanceMethods: Record<string, unknown> = {
   SetNextThink(at: number) { nextThink = at; },
   GetGameTime: () => time,
   GetAllPlayerControllers: () => [...players],
-  GetPlayerController: (slot: number) => players.find((player) => player.GetPlayerSlot() === slot),
+  // By index, since a removed controller can no longer say its slot; slots are indexes here
+  GetPlayerController: (slot: number) => players[slot],
   GetMapName: () => engine.mapName,
 };
 
@@ -202,9 +255,43 @@ function mapEntity(entity: object): object {
   return entity;
 }
 
+// Measured: any other class is refused with "bad classname" and comes back as one invalid entity
+const SPAWNABLE = new Set([
+  "prop_dynamic", "prop_dynamic_override", "prop_physics_override", "prop_physics_multiplayer", "prop_ragdoll",
+  "prop_door_rotating", "chicken", "light_omni2", "light_spot", "info_target", "info_teleport_destination",
+  "trigger_multiple", "func_button", "func_door", "func_breakable", "func_physbox",
+]);
+
+const liveSpawned = () => engine.spawned.filter((entity) => entity.valid);
+
 export const Entities = {
-  FindByName: (name: string) => (engine.entities.has(name) ? [mapEntity(engine.entities.get(name) as object)] : []),
-  FindByClass: (className: string) => (engine.classes.get(className) ?? []).map(mapEntity),
+  Spawn: (list: { classname: string; origin?: Vector; angles?: Entity["angles"]; targetname?: string }[]) =>
+    list.map(({ classname, origin, angles, targetname }) => {
+      const entity = new Entity();
+      entity.classname = classname;
+      if (!SPAWNABLE.has(classname) && !classname.startsWith("weapon_")) {
+        entity.valid = false;
+        return entity;
+      }
+      if (origin) entity.position = { ...origin };
+      if (angles) entity.angles = { ...angles };
+      if (targetname) entity.name = targetname;
+      engine.spawned.push(entity);
+      return entity;
+    }),
+  FindByName: (name: string) => [
+    ...(engine.entities.has(name) ? [mapEntity(engine.entities.get(name) as object)] : []),
+    ...liveSpawned().filter((entity) => entity.name === name),
+  ],
+  FindByClass: (className: string) => [
+    ...(engine.classes.get(className) ?? []).map(mapEntity),
+    ...liveSpawned().filter((entity) => entity.classname === className),
+  ],
+  ConnectOutput({ target, output, callback }: { target: object; output: string; callback: (inputData: object) => unknown }) {
+    connections.set(++lastConnection, { target, output, callback });
+    return lastConnection;
+  },
+  DisconnectOutput: (id: number) => void connections.delete(id),
 };
 
 function setConvar(name: string, value: unknown): void {
@@ -215,6 +302,8 @@ const consoleMethods: Record<string, unknown> = {
   Log: (message: string) => void engine.logs.push(message),
   ServerCommand(command: string) {
     engine.commands.push(command);
+    // Measured: a restart removes every entity a script spawned
+    if (/^mp_restartgame\b/.test(command)) for (const entity of engine.spawned) entity.valid = false;
     const [, name, value] = command.match(/^(\S+) "?(.*?)"?$/) ?? [];
     if (name) setConvar(name, value);
   },

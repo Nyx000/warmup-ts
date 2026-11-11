@@ -79,6 +79,10 @@ export function killCount(): Plugin {
 repeatedly from the gamemode's think loop and return a timer to `cancel()`. A reload cancels every
 timer, so start the ones a plugin needs in `init()`.
 
+An entity kept in a store, a timer or plugin state can be removed in the meantime (a round restart, a death, a
+disconnect), and since CS2 build 2000942 a method call on a removed entity throws. The throw ends that hook
+or timer run, so check `IsValid()` first, or keep the name and look the entity up again.
+
 ## Server settings and team rules
 
 Without `teamRules`, `convars` or `serverCommands`, WarmupTS leaves the server's rules alone.
