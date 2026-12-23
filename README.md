@@ -89,6 +89,9 @@ A plugin that plays something from a player looks its entity up by name, and the
 | Entity name | Class | Settings | Used by |
 |---|---|---|---|
 | `wts_spawn_sound` | `point_soundevent` | "Re-trigger Stops Last" off, "Entity Index Selection" set to "Use Entity Index" | `spawnSound` |
+| `wts_hud_text_0` | `custom_hud_layout` | `layout` `panorama/layout/hud/hudrush_001.xml`, `observable` 1 | `hudText` |
+| `wts_menu_buttons_0` | `custom_hud_layout` | `layout` `panorama/layout/matchtiles/menu.xml`; must load before the other layouts | `menu` |
+| `wts_menu_cards_0` | `custom_hud_layout` | `layout` `panorama/layout/hud/hudrush_001.xml` | `menu` |
 
 The sound needs "Use Entity Index" so it plays from the player instead of the map origin, and for
 that `pawnTargetName` (`src/core/players.ts`) names each player's pawn `wts_player_<slot>`. Every plugin
@@ -149,7 +152,9 @@ export const freeForAll: GamemodeConfig = {
 human player in chat, `randomSpawns` places players, and `example` is the plugin template from
 `src/plugins/example.ts`. The other plugins in `src/plugins/` slot into the same list: `money` pays
 in-game money for kills and logs each payment to a human as a `[money] slot=N +5 kill` line,
-`mapRotation` moves to another Active Duty map after each match or when most players type `!rtv`,
+`mapRotation` moves to another map after each match or when most players type `!rtv`, and takes votes for which,
+`hudText` keeps a few words on each player's screen, `menu` opens a clickable menu while a key is held
+(both in [docs/plugins.md](docs/plugins.md#on-screen-text-and-menus)),
 `spawnSound` plays sounds from each player as they spawn, `repeatMessage` posts a chat line on a timer,
 and `debug` logs every event as it fires.
 

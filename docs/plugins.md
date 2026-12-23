@@ -105,3 +105,37 @@ gamemode that places players itself:
 | `autoAssign` | `Teams.CT` or `Teams.TERRORIST`: every connecting player joins this team, skipping team selection. |
 | `damage` | `"enemies"` (the default, as in normal CS), `"all"` for free-for-all, or `"none"`. |
 | `friendlyFire` | Only with `damage: "enemies"`. Defaults to `false`. |
+
+## On-screen text and menus
+
+`hudText` and `menu` draw with layouts that ship with CS2 and that the game doesn't use, so players download
+nothing. The layouts are `custom_hud_layout` entities the README's entity table lists: place them in your map, or,
+on a server that provides entity pools, pass `hudTextPool()` and `menuPool()` to `serverPools`. `Entities.Spawn`
+refuses the class. Without them the plugins log the missing name once and stay off. Valve marks the script side of
+these layouts experimental.
+
+`hudText({ content })` asks `content(slot)` on every think and sends only what changed. Return up to three lines and a
+tint (`gold`, `blue`, `green` or `red`), or `undefined` for no text:
+
+```typescript
+hudText({ content: (slot) => ({ text: `MONEY\n${balance(slot)}`, tint: "gold" }) }),
+```
+
+`menu({ page })` opens while a player holds E (`key` takes any other `CSInputs` value) and closes when they let go. A
+page is a function returning a title and exactly three cards. `pick` runs when a card is clicked: return a page to open
+it, `"close"` to close the menu, or nothing to stay. The open page is asked again on every think, so a card's name can
+show a value that changes:
+
+```typescript
+const main: MenuPage = () => ({
+  title: "MENU",
+  cards: [
+    { name: "NEXT MAP", picture: "201", pick: () => maps },
+    { name: `MUSIC: ${music ? "ON" : "OFF"}`, picture: "207", pick: () => void (music = !music) },
+    { name: "CLOSE", picture: "convoy", pick: () => "close" },
+  ],
+});
+```
+
+A player can't move or shoot while the menu is open, and a tap of the key keeps its normal use. The pictures are rooms
+from CS2's Rush maps; the layout has no others.

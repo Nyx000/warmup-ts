@@ -61,3 +61,50 @@ test("next() changes once, after the delay, to another map on the list", () => {
   expect(changes()).toHaveLength(1);
   expect(["changelevel de_dust2", "changelevel de_nuke"]).toContain(changes()[0]);
 });
+
+test("next() goes to the map with the most votes; a new vote replaces the old one, and a leaver's goes", () => {
+  const rotation = mapRotation({ maps: ["de_inferno", "de_dust2", "de_nuke", "de_train", "de_mirage"] });
+  createGamemode({ name: "Test", plugins: [rotation] });
+  engine.mapName = "de_inferno";
+  engine.activate();
+  const [first, second] = rotation.candidates();
+  const [alice, bob, carol] = ["Alice", "Bob", "Carol"].map((name) => join(name));
+  expect(rotation.vote(alice as never, second)).toBe(true);
+  expect(rotation.vote(bob as never, first)).toBe(true);
+  expect(rotation.vote(carol as never, first)).toBe(true);
+  rotation.vote(bob as never, second);
+  engine.fire("OnPlayerDisconnect", { playerSlot: carol.GetPlayerSlot() });
+  expect([first, second].map((map) => rotation.votesFor(map))).toEqual([0, 2]);
+  rotation.next(1);
+  engine.tick(1);
+  expect(changes()).toEqual([`changelevel ${second}`]);
+});
+
+test("the maps to vote on are three others, the same each time, and nothing else can be voted for", () => {
+  const rotation = mapRotation({ maps: ["de_inferno", "de_dust2", "de_nuke", "de_train", "de_mirage"] });
+  createGamemode({ name: "Test", plugins: [rotation] });
+  engine.mapName = "de_inferno";
+  engine.activate();
+  const candidates = rotation.candidates();
+  expect(new Set(candidates).size).toBe(3);
+  expect(candidates).not.toContain("de_inferno");
+  expect(rotation.candidates()).toEqual(candidates);
+  expect(rotation.vote(join("Alice") as never, "de_inferno")).toBe(false);
+});
+
+test("a hot reload keeps the maps being voted on, and the votes", () => {
+  const maps = ["de_inferno", "de_dust2", "de_nuke", "de_train", "de_mirage", "de_overpass", "de_vertigo"];
+  let rotation = mapRotation({ maps });
+  const load = () => {
+    rotation = mapRotation({ maps });
+    createGamemode({ name: "Test", plugins: [rotation] });
+  };
+  load();
+  engine.mapName = "de_inferno";
+  engine.activate();
+  const candidates = rotation.candidates();
+  rotation.vote(join("Alice") as never, candidates[0]);
+  engine.reload(load);
+  expect(rotation.candidates()).toEqual(candidates);
+  expect(rotation.votesFor(candidates[0])).toBe(1);
+});

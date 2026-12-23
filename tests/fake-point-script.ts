@@ -63,6 +63,36 @@ export class Entity {
   Remove() { this.valid = false; }
 }
 
+/** A panel's classes and text as each player would see them: their own value, or else the one set for everyone. */
+export class CustomHudLayout extends Entity {
+  classname = "custom_hud_layout";
+  private readonly classes = new Map<string, boolean>();
+  private readonly text = new Map<string, string>();
+  private readonly cursors = new Set<number>();
+  /** Per-player text calls, in order, as "slot panel: text". */
+  sent: string[] = [];
+
+  constructor(name = "") {
+    super();
+    this.name = name;
+  }
+
+  SetHasClass(panel: string, name: string, on = false) { this.classes.set(`${panel} ${name}`, on); }
+  SetHasClassForPlayer(slot: number, panel: string, name: string, on = false) { this.classes.set(`${slot} ${panel} ${name}`, on); }
+  SetDialogVariableStringForPlayer(slot: number, panel: string, _variable: string, value = "") {
+    this.text.set(`${slot} ${panel}`, value);
+    this.sent.push(`${slot} ${panel}: ${value}`);
+  }
+  SetInputCaptureEnabled(slot: number, on: boolean) {
+    if (on) this.cursors.add(slot);
+    else this.cursors.delete(slot);
+  }
+  IsInputCaptureEnabled(slot: number) { return this.cursors.has(slot); }
+
+  hasClass(slot: number, panel: string, name: string) { return this.classes.get(`${slot} ${panel} ${name}`) ?? this.classes.get(`${panel} ${name}`) ?? false; }
+  textOf(slot: number, panel: string) { return this.text.get(`${slot} ${panel}`); }
+}
+
 export class CSPlayerPawn extends Entity {
   weapons: string[] = [];
   alive = true;
