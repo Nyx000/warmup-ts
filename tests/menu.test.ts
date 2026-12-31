@@ -188,3 +188,17 @@ test("a page that throws closes that player's menu and leaves the others' workin
   expect(game.buttons.IsInputCaptureEnabled(bob.GetPlayerSlot())).toBe(true);
   expect(game.cards.textOf(bob.GetPlayerSlot(), "rush_room_1")).toBe("OPEN");
 });
+
+test("a click runs the card on the screen, also when the page has changed since it was drawn", () => {
+  const picked: string[] = [];
+  let offer = "RIFLE";
+  const card = (name: string) => ({ name, picture: "101" as const, pick: () => void picked.push(name) });
+  const game = start();
+  engine.reload(() =>
+    createGamemode({ name: "Test", plugins: [menu({ page: () => ({ title: "SHOP", cards: [card(offer), card("B"), card("C")] }) })] }),
+  );
+  game.press();
+  offer = "PISTOL";
+  game.click(LEFT);
+  expect(picked).toEqual(["RIFLE"]);
+});

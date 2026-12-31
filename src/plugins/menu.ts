@@ -58,9 +58,9 @@ export function menuPool(): PoolLayer[] {
 
 interface OpenMenu {
   page: MenuPage;
-  /** What the screen has now: the title and each card's name and picture. */
+  /** What the screen has now: the title and each card, with the name and picture it was drawn with. */
   title?: string;
-  cards: { name?: string; picture?: MenuPicture }[];
+  cards: { name?: string; picture?: MenuPicture; card?: MenuCard }[];
 }
 
 /** `page` is the first page; `key` is a CSInputs value, USE (E) by default. */
@@ -119,14 +119,15 @@ export function menu({ page: firstPage, key = CSInputs.USE }: { page: MenuPage; 
     const wanted = menu.page(player);
     if (menu.title !== wanted.title) layout.SetDialogVariableStringForPlayer(slot, TITLE, "text_top", wanted.title);
     menu.title = wanted.title;
-    wanted.cards.forEach(({ name, picture }, i) => {
+    wanted.cards.forEach((card, i) => {
+      const { name, picture } = card;
       const has = (menu.cards[i] ??= {});
       if (has.name !== name) layout.SetDialogVariableStringForPlayer(slot, CARDS[i], "room_name", name);
       if (has.picture !== picture) {
         if (has.picture) layout.SetHasClassForPlayer(slot, CARDS[i], `room_${has.picture}`, false);
         layout.SetHasClassForPlayer(slot, CARDS[i], `room_${picture}`, true);
       }
-      menu.cards[i] = { name, picture };
+      menu.cards[i] = { name, picture, card };
     });
   }
 
@@ -157,7 +158,8 @@ export function menu({ page: firstPage, key = CSInputs.USE }: { page: MenuPage; 
       const menu = open.get(player.GetPlayerSlot());
       const card = BUTTONS.indexOf(buttonId);
       if (!menu || card < 0 || layout.GetEntityName() !== BUTTONS_NAME) return;
-      const next = menu.page(player).cards[card].pick(player);
+      // The card on the screen: asking the page again could give another one in its place
+      const next = menu.cards[card]?.card?.pick(player);
       if (next === "close") close(player.GetPlayerSlot());
       else if (next) menu.page = next;
     },
