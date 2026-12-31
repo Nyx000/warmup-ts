@@ -54,6 +54,7 @@ describe("damage chain", () => {
   test.each([
     ["no change leaves the damage to the engine", [ignore("a")], undefined],
     ["each plugin sees the damage as changed before it", [halve("a"), halve("b")], { damage: 25 }],
+    ["a plugin that edits the event itself changes nothing", [{ name: "a", onModifyPlayerDamage: (event) => void (event.damage = 1) }, halve("b")], { damage: 50 }],
     ["an abort wins over a later change", [abort("a"), halve("b")], { abort: true }],
   ])("%s", (_, plugins, expected) => {
     start(...plugins);

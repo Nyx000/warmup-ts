@@ -18,6 +18,8 @@ const serverConfigFile = join(root, "server.config.json");
 
 async function build() {
   const result = await Bun.build({
+    // Failures are reported below; a throw would end watch mode on the first typo
+    throw: false,
     entrypoints: [join(srcDir, "gamemode.ts")],
     outdir: join(root, "dist"),
     naming: "gamemode.vjs",
@@ -26,7 +28,8 @@ async function build() {
     external: ["cs_script/point_script"],
     define: { SERVER_CONFIG: existsSync(serverConfigFile) ? JSON.stringify(JSON.parse(readFileSync(serverConfigFile, "utf8"))) : "undefined" },
   });
-  if (!result.success) console.error(result.logs.join("\n"));
+  // One at a time: joined into a string, a log loses its file and line
+  for (const log of result.logs) console.error(log);
   return result.success;
 }
 

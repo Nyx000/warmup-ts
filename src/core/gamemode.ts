@@ -90,7 +90,8 @@ export function createGamemode({ name, plugins, thinkInterval = 0.05 }: Gamemode
     };
     const result: ModfiyPlayerDamageResult = {};
     for (const plugin of plugins) {
-      const change = call(plugin, "onModifyPlayerDamage", working) as ModfiyPlayerDamageResult | undefined;
+      // A copy each, so only what a plugin returns reaches the next one
+      const change = call(plugin, "onModifyPlayerDamage", { ...working }) as ModfiyPlayerDamageResult | undefined;
       if (!change) continue;
       if (change.abort) return { abort: true };
       if (change.damage !== undefined) working.damage = result.damage = change.damage;
