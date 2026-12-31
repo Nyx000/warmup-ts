@@ -7,7 +7,7 @@
 import { existsSync } from "fs";
 import { copyFile, mkdir, readdir, stat } from "fs/promises";
 import { join } from "path";
-import { clearCache, getAddonScriptsPaths } from "../utils/cs2-path.mjs";
+import { ADDON_NAME, clearCache, getAddonScriptsPaths } from "../utils/cs2-path.mjs";
 import { root } from "../utils/root.mjs";
 
 const distDir = join(root, "dist");
@@ -22,7 +22,7 @@ async function deployChanged() {
     const modified = (await stat(join(distDir, file))).mtimeMs;
     if (deployed.get(file) === modified) continue;
     // A stale .vjs_c would keep the game on the old script
-    await clearCache();
+    await clearCache(ADDON_NAME, { file });
     for (const dir of dirs) await copyFile(join(distDir, file), join(dir, file));
     deployed.set(file, modified);
     console.log(`Deployed ${file}`);

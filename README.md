@@ -65,7 +65,7 @@ Development needs Windows, because Workshop Tools only runs there. The finished 
 and Linux dedicated servers alike (tested on a Linux server with 10 bots). A dedicated server never
 hot reloads: not on a changed file, and not on `script_reload` with cheats on. A changed script takes
 effect on the next map change or server restart. A server loads the compiled `.vjs_c`, and
-`bun run deploy` deletes the addon's old `.vjs_c` files, so compile the script after every deploy:
+`bun run deploy` deletes the script's old `.vjs_c`, so compile the script after every deploy:
 
 ```bash
 "<CS2>/game/bin/win64/resourcecompiler.exe" -i "<CS2>/content/csgo_addons/cs2_gamemode_framework/scripts/gamemode.vjs"
@@ -330,7 +330,7 @@ the type check: `tsc --noEmit` runs inside `bun run build` and `bun run check`, 
 | `bun run tools` | Start CS2 with Workshop Tools and the addon (`-condebug` writes the console to `game/csgo/console.log`); Windows only |
 | `bun run dev` | Rebuild and copy the script into the addon on every save |
 | `bun run build` | Type check and build `dist/gamemode.vjs` once |
-| `bun run deploy` | Build once without the type check, delete the addon's compiled `.vjs_c` files and copy the script into the addon |
+| `bun run deploy` | Build once without the type check, delete the script's old compiled `.vjs_c` and copy the script into the addon |
 | `bun run check` | Lint, type check and run the tests |
 | `bun test` | Tests only, against a fake cs_script runtime |
 | `bun run lint`, `bun run format` | ESLint on `src/` and `tests/`; `format` also fixes what it can |

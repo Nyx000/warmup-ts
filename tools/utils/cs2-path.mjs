@@ -54,12 +54,12 @@ export async function getTypeDefinitionsPath() {
   return null;
 }
 
-/** Deletes compiled .vjs_c files so the game recompiles the deployed scripts. */
-export async function clearCache(addonName = ADDON_NAME) {
+/** Deletes compiled .vjs_c files so the game recompiles the deployed scripts: all of them, or only that of `file` ("gamemode.vjs"). */
+export async function clearCache(addonName = ADDON_NAME, { file } = {}) {
   for (const dir of Object.values(await getAddonScriptsPaths(addonName))) {
     if (!existsSync(dir)) continue;
-    for (const file of await readdir(dir)) {
-      if (file.endsWith(".vjs_c")) await unlink(join(dir, file));
+    for (const name of await readdir(dir)) {
+      if (file ? name === `${file}_c` : name.endsWith(".vjs_c")) await unlink(join(dir, name));
     }
   }
 }
