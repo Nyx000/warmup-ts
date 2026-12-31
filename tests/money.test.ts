@@ -117,3 +117,19 @@ test("with a wallet, a charge waits for the balance and is measured against it, 
   alice.money = 0;
   expect(wallet.pay(alice as never, -100, "grenade")).toBe(true);
 });
+
+test("a balance that arrives after its player left doesn't go to the next player in the slot", () => {
+  engine.convars.set("wts_wallet_out", "0 0:0");
+  createGamemode({ name: "Test", plugins: [money()] });
+  engine.activate();
+  // The fake reuses no slots, so this controller stands in for both players
+  const inSlot = engine.addPlayer("Alice");
+  engine.tick();
+  engine.fire("OnPlayerDisconnect", { playerSlot: inSlot.GetPlayerSlot() });
+  engine.convars.set("wts_wallet_out", "1 0:500");
+  engine.tick();
+  expect(inSlot.money).toBe(0);
+  // The next player's own balance is asked for
+  engine.tick();
+  expect(engine.logs).toContain("[wallet] seq=2 slots=0");
+});

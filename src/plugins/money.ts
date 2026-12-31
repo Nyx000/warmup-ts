@@ -110,6 +110,11 @@ export function money({ killHuman = 5, killBot = 1 } = {}): MoneyPlugin {
       Console.Log(`[wallet] seq=${request.seq} slots=${waiting.join(",")}`);
     },
 
+    // Or a late reply would pay the balance to the next player in the slot
+    onPlayerDisconnect({ playerSlot }) {
+      if (request) request.slots = request.slots.filter((slot) => slot !== playerSlot);
+    },
+
     onPlayerKill({ player, attacker }) {
       // Warmup kills don't count for anything
       if (GameRules.IsWarmupPeriod() || !(attacker instanceof CSPlayerPawn) || attacker === player) return;
