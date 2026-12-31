@@ -7,7 +7,7 @@
  * Needs two custom_hud_layouts, `wts_menu_buttons_0` and `wts_menu_cards_0`: menuPool() describes them.
  */
 
-import { CSInputs, Instance } from "cs_script/point_script";
+import { Console, CSInputs, Instance } from "cs_script/point_script";
 import type { CSPlayerController, CustomHudLayout } from "cs_script/point_script";
 import type { PoolLayer } from "../core/effects";
 import { hudLayout } from "../core/hud";
@@ -165,7 +165,11 @@ export function menu({ page: firstPage, key = CSInputs.USE }: { page: MenuPage; 
     onThink() {
       const clickable = buttons();
       const layout = cards();
-      if (!clickable || !layout) return;
+      if (!clickable || !layout) {
+        // Without both layouts nothing below would let go of a player's cursor
+        closeAll();
+        return;
+      }
       const now = Instance.GetGameTime();
       for (const player of connectedPlayers()) {
         if (player.IsBot()) continue;
@@ -184,7 +188,14 @@ export function menu({ page: firstPage, key = CSInputs.USE }: { page: MenuPage; 
           setVisible(slot, true);
         }
         const menu = open.get(slot);
-        if (menu) draw(layout, player, menu);
+        if (!menu) continue;
+        // One player's broken page must not leave them a cursor or stop the others' menus
+        try {
+          draw(layout, player, menu);
+        } catch (error) {
+          Console.Log(`[menu] closed ${player.GetPlayerName()}'s menu, drawing it threw: ${error}`);
+          close(slot);
+        }
       }
     },
   };

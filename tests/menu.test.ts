@@ -17,18 +17,21 @@ function placeLayouts() {
   return { buttons, cards };
 }
 
-function start() {
+function start(beforePage: (player: { GetPlayerName(): string }) => void = () => {}) {
   let count = 0;
   const inert = (name: string) => ({ name, picture: "101" as const, pick: () => undefined });
   const second: MenuPage = () => ({ title: "SECOND", cards: [inert("X"), inert("Y"), inert("Z")] });
-  const first: MenuPage = () => ({
-    title: "FIRST",
-    cards: [
-      { name: "OPEN", picture: "101", pick: () => second },
-      { name: `COUNT ${count}`, picture: "102", pick: () => void count++ },
-      { name: "CLOSE", picture: "103", pick: () => "close" },
-    ],
-  });
+  const first: MenuPage = (player) => {
+    beforePage(player);
+    return {
+      title: "FIRST",
+      cards: [
+        { name: "OPEN", picture: "101", pick: () => second },
+        { name: `COUNT ${count}`, picture: "102", pick: () => void count++ },
+        { name: "CLOSE", picture: "103", pick: () => "close" },
+      ],
+    };
+  };
   createGamemode({ name: "Test", plugins: [menu({ page: first })] });
   engine.activate();
   const player = engine.addPlayer("Alice");
@@ -162,4 +165,26 @@ test("the cursor goes when only the cards are replaced", () => {
   engine.entities.set("wts_menu_cards_0", new CustomHudLayout("wts_menu_cards_0"));
   engine.tick(0.1);
   expect(game.buttons.IsInputCaptureEnabled(game.slot)).toBe(false);
+});
+
+test("the cursor goes when the cards disappear for good", () => {
+  const game = start();
+  game.press();
+  game.cards.valid = false;
+  engine.entities.delete("wts_menu_cards_0");
+  engine.tick(0.1);
+  expect(game.buttons.IsInputCaptureEnabled(game.slot)).toBe(false);
+});
+
+test("a page that throws closes that player's menu and leaves the others' working", () => {
+  const game = start((player) => {
+    if (player.GetPlayerName() === "Alice") throw new Error("boom");
+  });
+  const bob = engine.addPlayer("Bob");
+  bob.pawn.inputs = CSInputs.USE;
+  game.press();
+  expect(game.isOpen()).toBe(false);
+  expect(engine.logs).toContain("[menu] closed Alice's menu, drawing it threw: Error: boom");
+  expect(game.buttons.IsInputCaptureEnabled(bob.GetPlayerSlot())).toBe(true);
+  expect(game.cards.textOf(bob.GetPlayerSlot(), "rush_room_1")).toBe("OPEN");
 });
