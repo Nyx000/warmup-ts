@@ -81,3 +81,39 @@ test("a player who leaves while the wallet request is pending doesn't stop the o
   engine.tick();
   expect(alice.money).toBe(100);
 });
+
+test.each([
+  ["more than the player has", -101],
+  ["a fraction of a dollar", -0.5],
+  ["not a number", Number.NaN],
+])("a charge of %s is refused: nothing changes and nothing is logged", (_, amount) => {
+  const wallet = money();
+  createGamemode({ name: "Test", plugins: [wallet] });
+  engine.activate();
+  const alice = engine.addPlayer("Alice");
+  alice.money = 100;
+  expect(wallet.pay(alice as never, amount, "grenade")).toBe(false);
+  expect(alice.money).toBe(100);
+  expect(engine.logs.some((line) => line.startsWith("[money]"))).toBe(false);
+  // All of it can still be spent
+  expect(wallet.pay(alice as never, -100, "grenade")).toBe(true);
+  expect(alice.money).toBe(0);
+});
+
+test("with a wallet, a charge waits for the balance and is measured against it, not the money on screen", () => {
+  engine.convars.set("wts_wallet_out", "0 0:0");
+  const wallet = money();
+  createGamemode({ name: "Test", plugins: [wallet] });
+  engine.activate();
+  const alice = engine.addPlayer("Alice");
+  // mp_startmoney, before the first think
+  alice.money = 800;
+  expect(wallet.pay(alice as never, -50, "grenade")).toBe(false);
+  engine.tick();
+  engine.convars.set("wts_wallet_out", "1 0:100");
+  engine.tick();
+  alice.money = 800;
+  expect(wallet.pay(alice as never, -101, "grenade")).toBe(false);
+  alice.money = 0;
+  expect(wallet.pay(alice as never, -100, "grenade")).toBe(true);
+});

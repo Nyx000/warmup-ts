@@ -21,7 +21,10 @@ const WALLET = "wts_wallet_out";
 const WALLET_TIMEOUT_SECONDS = 5;
 
 export interface MoneyPlugin extends Plugin {
-  /** `reason` is one word, so the log line stays easy to read. false when a charge is refused. */
+  /**
+   * `reason` is one word, so the log line stays easy to read. false when refused, with nothing paid or
+   * logged: an amount that isn't whole dollars, or a charge the player can't cover.
+   */
   pay(controller: CSPlayerController, amount: number, reason: string): boolean;
 }
 
@@ -34,11 +37,25 @@ export function money({ killHuman = 5, killBot = 1 } = {}): MoneyPlugin {
   let wallet: "unknown" | "on" | "off" = "unknown";
   let warned = false;
 
+  function detectWallet(): void {
+    if (wallet !== "unknown") return;
+    const last = Console.GetConvarString(WALLET);
+    wallet = last === undefined ? "off" : "on";
+    if (wallet === "off") Console.Log(`[wallet] No ${WALLET} on this server: money starts at 0 each map`);
+    // The convar outlives a map change, so number on from its last answer rather than match it again
+    else seq = Number.parseInt(last ?? "", 10) || 0;
+  }
+
   function pay(controller: CSPlayerController, amount: number, reason: string): boolean {
+    if (!Number.isInteger(amount)) return false;
+    // A charge can come before the first think
+    detectWallet();
     const slot = controller.GetPlayerSlot();
     const human = !controller.IsBot();
     if (amount < 0 && human && wallet === "on" && !balances.has(slot)) return false;
     const before = controller.GetMoneySpendableNow();
+    // The balance first: the money on screen is wrong between a match start and the next think
+    if (amount < 0 && -amount > (balances.get(slot) ?? before)) return false;
     controller.AddMoneySpendableNow(amount);
     if (controller.GetMoneySpendableNow() === before && amount !== 0 && !warned) {
       warned = true;
@@ -72,13 +89,7 @@ export function money({ killHuman = 5, killBot = 1 } = {}): MoneyPlugin {
     players: { balances },
 
     onThink() {
-      if (wallet === "unknown") {
-        const last = Console.GetConvarString(WALLET);
-        wallet = last === undefined ? "off" : "on";
-        if (wallet === "off") Console.Log(`[wallet] No ${WALLET} on this server: money starts at 0 each map`);
-        // The convar outlives a map change, so number on from its last answer rather than match it again
-        else seq = Number.parseInt(last ?? "", 10) || 0;
-      }
+      detectWallet();
       if (wallet === "off") return;
       for (const [slot, balance] of balances) {
         const controller = Instance.GetPlayerController(slot);
