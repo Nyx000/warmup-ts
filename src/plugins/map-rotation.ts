@@ -33,7 +33,8 @@ export function mapRotation({ maps, delay = 5 }: { maps: string[]; delay?: numbe
   const rtvs = playerStore<true>();
   const votes = playerStore<string>();
   let drawn: string[] | undefined;
-  let changing = false;
+  // The change under way: its map, and the game time it is due
+  let pending: { map: string; at: number } | undefined;
 
   const others = () => maps.filter((map) => map !== Instance.GetMapName());
   const votesFor = (map: string) => [...votes.values()].filter((voted) => voted === map).length;
@@ -47,23 +48,27 @@ export function mapRotation({ maps, delay = 5 }: { maps: string[]; delay?: numbe
   }
 
   function vote(player: CSPlayerController, map: string): boolean {
-    if (changing || !candidates().includes(map)) return false;
+    if (pending || !candidates().includes(map)) return false;
     votes.set(player.GetPlayerSlot(), map);
     return true;
+  }
+
+  function changeTo(map: string, seconds: number): void {
+    pending = { map, at: Instance.GetGameTime() + seconds };
+    after(seconds, () => Console.ServerCommand(`changelevel ${map}`));
   }
 
   function next(seconds = delay): void {
     const most = Math.max(...candidates().map(votesFor));
     const choices = most > 0 ? candidates().filter((map) => votesFor(map) === most) : others();
-    if (changing || choices.length === 0) return;
-    changing = true;
+    if (pending || choices.length === 0) return;
     const map = pickRandom(choices);
     say(`Next map: ${map}`);
-    after(seconds, () => Console.ServerCommand(`changelevel ${map}`));
+    changeTo(map, seconds);
   }
 
   function rockTheVote({ player }: { player: CSPlayerController }): void {
-    if (changing) return;
+    if (pending) return;
     rtvs.set(player.GetPlayerSlot(), true);
     const humans = connectedPlayers().filter((controller) => !controller.IsBot()).length;
     const needed = Math.floor(humans / 2) + 1;
@@ -75,10 +80,15 @@ export function mapRotation({ maps, delay = 5 }: { maps: string[]; delay?: numbe
     ...commands({ "!rtv": rockTheVote, rtv: rockTheVote }),
     name: "mapRotation",
     players: { rtvs, votes },
-    // The votes are carried across a hot reload, so the maps they are for must be too
-    saveState: () => drawn,
+    // The votes are carried across a hot reload, so the maps they are for must be too, and the reload
+    // cancels the timer of a change under way. The new script's list may have lost some of the maps: the
+    // vote is then drawn again. A change already due has been sent, and failed if we are still here
+    saveState: () => ({ drawn, pending }),
     restoreState(state) {
-      drawn = state as string[] | undefined;
+      const saved = state as { drawn?: string[]; pending?: { map: string; at: number } };
+      drawn = saved.drawn?.every((map) => maps.includes(map)) ? saved.drawn : undefined;
+      const left = (saved.pending?.at ?? 0) - Instance.GetGameTime();
+      if (saved.pending && left > 0 && maps.includes(saved.pending.map)) changeTo(saved.pending.map, left);
     },
     next,
     candidates,

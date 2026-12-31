@@ -108,3 +108,40 @@ test("a hot reload keeps the maps being voted on, and the votes", () => {
   expect(rotation.candidates()).toEqual(candidates);
   expect(rotation.votesFor(candidates[0])).toBe(1);
 });
+
+test("a hot reload keeps a change under way, at its time", () => {
+  start().next(10);
+  engine.tick(4);
+  engine.reload(() => createGamemode({ name: "Test", plugins: [mapRotation({ maps: MAPS })] }));
+  engine.tick(5);
+  expect(changes()).toEqual([]);
+  engine.tick(1);
+  expect(changes()).toHaveLength(1);
+});
+
+test("a hot reload after a change that failed doesn't send it again", () => {
+  start().next(1);
+  engine.tick(2);
+  engine.reload(() => createGamemode({ name: "Test", plugins: [mapRotation({ maps: MAPS })] }));
+  engine.tick(1);
+  expect(changes()).toHaveLength(1);
+});
+
+test("a hot reload drops a map no longer on the list, from the vote and from a change under way", () => {
+  let rotation = mapRotation({ maps: ["de_inferno", "de_dust2"] });
+  createGamemode({ name: "Test", plugins: [rotation] });
+  engine.mapName = "de_inferno";
+  engine.activate();
+  rotation.vote(join("Alice") as never, "de_dust2");
+  rotation.next(1);
+  engine.reload(() => {
+    rotation = mapRotation({ maps: ["de_inferno", "de_nuke"] });
+    createGamemode({ name: "Test", plugins: [rotation] });
+  });
+  engine.tick(1);
+  expect(changes()).toEqual([]);
+  expect(rotation.candidates()).toEqual(["de_nuke"]);
+  rotation.next(1);
+  engine.tick(1);
+  expect(changes()).toEqual(["changelevel de_nuke"]);
+});
