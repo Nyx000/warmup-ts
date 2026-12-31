@@ -3,7 +3,7 @@
  * Both apply their settings in init(), so they run again after a hot reload.
  */
 
-import { Console } from "cs_script/point_script";
+import { Console, CSPlayerPawn } from "cs_script/point_script";
 import { convars } from "./convars";
 import type { ConvarValue } from "./convars";
 import type { Plugin } from "./plugin";
@@ -33,7 +33,7 @@ export function serverCommands(commands: string[]): Plugin {
 export interface TeamRulesConfig {
   /** Put every connecting player on this team, skipping team selection. */
   autoAssign?: typeof Teams.TERRORIST | typeof Teams.CT;
-  /** "all" is free-for-all, "enemies" is normal CS, "none" turns off player damage. */
+  /** "all" is free-for-all, "enemies" is normal CS, "none" blocks all damage players deal, to themselves too; falls and the map still hurt. */
   damage?: "all" | "enemies" | "none";
   /** Only with damage "enemies". */
   friendlyFire?: boolean;
@@ -58,6 +58,8 @@ export function teamRules({ autoAssign, damage = "enemies", friendlyFire = false
   return {
     ...convars(rules, "teamRules"),
     name: "teamRules",
+    // No convar turns off damage between enemies
+    onModifyPlayerDamage: ({ attacker }) => (damage === "none" && attacker instanceof CSPlayerPawn ? { abort: true } : undefined),
     onPlayerConnect({ player }) {
       if (autoAssign !== undefined && player?.IsValid()) player.JoinTeam(autoAssign);
     },

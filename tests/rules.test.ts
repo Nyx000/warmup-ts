@@ -15,3 +15,15 @@ test("autoAssign moves a player who ends up on the other team, and leaves specta
   expect(bot.team).toBe(Teams.CT);
   expect(spectator.team).toBe(Teams.UNASSIGNED);
 });
+
+test.each([
+  ["none", "blocks a player's hit", true, { abort: true }],
+  ["none", "lets damage from the world through", false, undefined],
+  ["enemies", "leaves a player's hit alone", true, undefined],
+] as const)("damage %p %s", (damage, _, byPlayer, expected) => {
+  createGamemode({ name: "Test", plugins: [teamRules({ damage })] });
+  engine.activate();
+  const [alice, bob] = [engine.addPlayer("Alice"), engine.addPlayer("Bob")];
+  const attacker = byPlayer ? bob.pawn : undefined;
+  expect(engine.fire("OnModifyPlayerDamage", { player: alice.pawn, attacker, damage: 50 })).toEqual(expected);
+});

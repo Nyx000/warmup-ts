@@ -103,7 +103,7 @@ gamemode that places players itself:
 | Option | Meaning |
 |---|---|
 | `autoAssign` | `Teams.CT` or `Teams.TERRORIST`: every connecting player joins this team, skipping team selection. |
-| `damage` | `"enemies"` (the default, as in normal CS), `"all"` for free-for-all, or `"none"`. |
+| `damage` | `"enemies"` (the default, as in normal CS), `"all"` for free-for-all, or `"none"`, which blocks all damage players deal, their own grenades on themselves included. Falls and damage from the map still hurt. |
 | `friendlyFire` | Only with `damage: "enemies"`. Defaults to `false`. |
 
 ## On-screen text and menus
